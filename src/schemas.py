@@ -61,3 +61,93 @@ CLIENTS_RAW_SCHEMA = T.StructType(
         T.StructField("updated_at", T.StringType(), True),
     ]
 )
+
+COMMANDES_SILVER_SCHEMA = T.StructType(
+    [
+        T.StructField("order_id", T.StringType(), False),
+        T.StructField("order_ts", T.TimestampType(), False),
+        T.StructField("order_date", T.DateType(), False),
+        T.StructField("customer_id", T.StringType(), False),
+        T.StructField("product_id", T.StringType(), False),
+        T.StructField("quantity", T.IntegerType(), False),
+        T.StructField("unit_price_eur", T.DoubleType(), False),
+        T.StructField("line_amount_eur", T.DoubleType(), False),
+        T.StructField("country", T.StringType(), False),
+        T.StructField("warehouse_id", T.StringType(), False),
+        T.StructField("channel", T.StringType(), False),
+        T.StructField("status", T.StringType(), False),
+        T.StructField("delivery", T.StringType(), True),
+        T.StructField("ingestion_date", T.DateType(), True),
+        T.StructField("ingested_at", T.TimestampType(), True),
+        T.StructField("extra_attributes", T.StringType(), True),
+    ]
+)
+
+PRODUITS_SILVER_SCHEMA = T.StructType(
+    [
+        T.StructField("product_sk", T.StringType(), False),
+        T.StructField("product_id", T.StringType(), False),
+        T.StructField("product_name", T.StringType(), False),
+        T.StructField("family", T.StringType(), False),
+        T.StructField("category", T.StringType(), False),
+        T.StructField("unit_price_eur", T.DoubleType(), False),
+        T.StructField("updated_at", T.DateType(), False),
+        T.StructField("extracted_at", T.TimestampType(), False),
+        T.StructField("valid_from", T.TimestampType(), False),
+        T.StructField("valid_to", T.TimestampType(), True),
+        T.StructField("is_current", T.BooleanType(), False),
+        T.StructField("delivery", T.StringType(), True),
+        T.StructField("ingestion_date", T.DateType(), True),
+    ]
+)
+
+CLIENTS_SILVER_SCHEMA = T.StructType(
+    [
+        T.StructField("customer_id", T.StringType(), False),
+        T.StructField("customer_pseudo_id", T.StringType(), False),
+        T.StructField("company_name", T.StringType(), False),
+        T.StructField("contact_first_name_hash", T.StringType(), False),
+        T.StructField("contact_last_name_hash", T.StringType(), False),
+        T.StructField("email_hash", T.StringType(), False),
+        T.StructField("phone_hash", T.StringType(), True),
+        T.StructField("country", T.StringType(), False),
+        T.StructField("city", T.StringType(), True),
+        T.StructField("segment", T.StringType(), True),
+        T.StructField("created_at", T.DateType(), False),
+        T.StructField("updated_at", T.TimestampType(), False),
+        T.StructField("delivery", T.StringType(), True),
+        T.StructField("ingestion_date", T.DateType(), True),
+    ]
+)
+
+LOGS_WEB_SILVER_SCHEMA = T.StructType(
+    [
+        T.StructField("ip", T.StringType(), False),
+        T.StructField("event_ts", T.TimestampType(), False),
+        T.StructField("event_date", T.DateType(), False),
+        T.StructField("method", T.StringType(), False),
+        T.StructField("url", T.StringType(), False),
+        T.StructField("protocol", T.StringType(), False),
+        T.StructField("status_code", T.IntegerType(), False),
+        T.StructField("bytes_sent", T.LongType(), True),
+        T.StructField("referer", T.StringType(), True),
+        T.StructField("user_agent", T.StringType(), True),
+        T.StructField("response_ms", T.LongType(), False),
+        T.StructField("is_error_404", T.BooleanType(), False),
+        T.StructField("is_error_500", T.BooleanType(), False),
+        T.StructField("delivery", T.StringType(), True),
+        T.StructField("ingestion_date", T.DateType(), True),
+    ]
+)
+
+REJECTS_SCHEMA = T.StructType(
+    [
+        T.StructField("dataset", T.StringType(), False),
+        T.StructField("delivery", T.StringType(), True),
+        T.StructField("ingestion_date", T.DateType(), True),
+        T.StructField("rejected_at", T.TimestampType(), False),
+        T.StructField("motif_rejet", T.StringType(), False),
+        T.StructField("raw_payload", T.StringType(), False),
+        T.StructField("source_file", T.StringType(), True),
+    ]
+)
