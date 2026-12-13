@@ -151,3 +151,75 @@ REJECTS_SCHEMA = T.StructType(
         T.StructField("source_file", T.StringType(), True),
     ]
 )
+
+DIM_CLIENTS_SCHEMA = T.StructType(
+    [
+        T.StructField("customer_id", T.StringType(), False),
+        T.StructField("customer_pseudo_id", T.StringType(), False),
+        T.StructField("company_name", T.StringType(), False),
+        T.StructField("country", T.StringType(), False),
+        T.StructField("city", T.StringType(), True),
+        T.StructField("segment", T.StringType(), True),
+        T.StructField("created_at", T.DateType(), False),
+        T.StructField("updated_at", T.TimestampType(), False),
+    ]
+)
+
+DIM_PRODUITS_SCHEMA = T.StructType(
+    [
+        T.StructField("product_sk", T.StringType(), False),
+        T.StructField("product_id", T.StringType(), False),
+        T.StructField("product_name", T.StringType(), False),
+        T.StructField("family", T.StringType(), False),
+        T.StructField("category", T.StringType(), False),
+        T.StructField("catalog_unit_price_eur", T.DoubleType(), False),
+        T.StructField("valid_from", T.TimestampType(), False),
+        T.StructField("valid_to", T.TimestampType(), True),
+        T.StructField("is_current", T.BooleanType(), False),
+    ]
+)
+
+DIM_TEMPS_SCHEMA = T.StructType(
+    [
+        T.StructField("date_key", T.IntegerType(), False),
+        T.StructField("date_jour", T.DateType(), False),
+        T.StructField("annee", T.IntegerType(), False),
+        T.StructField("trimestre", T.IntegerType(), False),
+        T.StructField("mois", T.IntegerType(), False),
+        T.StructField("annee_mois", T.StringType(), False),
+        T.StructField("semaine_iso", T.IntegerType(), False),
+        T.StructField("jour_mois", T.IntegerType(), False),
+        T.StructField("jour_semaine", T.IntegerType(), False),
+        T.StructField("is_weekend", T.BooleanType(), False),
+    ]
+)
+
+FACT_COMMANDES_SCHEMA = T.StructType(
+    [
+        T.StructField("order_id", T.StringType(), False),
+        T.StructField("order_ts", T.TimestampType(), False),
+        T.StructField("order_date", T.DateType(), False),
+        T.StructField("date_key", T.IntegerType(), True),
+        T.StructField("annee_mois", T.StringType(), True),
+        T.StructField("customer_id", T.StringType(), False),
+        T.StructField("customer_pseudo_id", T.StringType(), True),
+        T.StructField("client_segment", T.StringType(), True),
+        T.StructField("client_country", T.StringType(), True),
+        T.StructField("product_sk", T.StringType(), True),
+        T.StructField("product_id", T.StringType(), False),
+        T.StructField("product_name", T.StringType(), True),
+        T.StructField("family", T.StringType(), True),
+        T.StructField("category", T.StringType(), True),
+        T.StructField("country", T.StringType(), False),
+        T.StructField("warehouse_id", T.StringType(), False),
+        T.StructField("channel", T.StringType(), False),
+        T.StructField("status", T.StringType(), False),
+        T.StructField("quantity", T.IntegerType(), False),
+        T.StructField("unit_price_eur", T.DoubleType(), False),
+        T.StructField("catalog_unit_price_eur", T.DoubleType(), True),
+        T.StructField("ca_total_eur", T.DoubleType(), False),
+        T.StructField("price_gap_eur", T.DoubleType(), True),
+        T.StructField("price_gap_pct", T.DoubleType(), True),
+        T.StructField("discount_impact_eur", T.DoubleType(), True),
+    ]
+)
