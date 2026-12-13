@@ -1,0 +1,139 @@
+# Lot 1 - HDFS persistant + YARN + client Spark + Spark History Server. Budget mémoire : 10 Go.
+# Images : apache/hadoop:3.5.0 (Apache, version du cours) ; client Spark construit dessus (voir README, section Choix des images).
+# namenode 1g + 2 datanodes 0,5g + resourcemanager 0,75g + nodemanager 5,5g
+# + spark-client 1,25g + spark-history 0,5g = 10 Go.
+#
+# Les données HDFS sont dans trois volumes Docker nommés (hdfs-nn, hdfs-dn1, hdfs-dn2).
+#   docker compose down      -> garde les données
+#   docker compose down -v   -> efface TOUT (les trois volumes ensemble, jamais un seul)
+
+volumes:
+  hdfs-nn:
+  hdfs-dn1:
+  hdfs-dn2:
+
+services:
+  # Service d'initialisation, lancé une fois : donne la propriété des volumes à l'utilisateur hadoop,
+  # sinon les services HDFS (qui ne tournent pas en root) ne pourraient pas y écrire.
+  hdfs-init:
+    image: apache/hadoop:3.5.0
+    user: root
+    entrypoint: ["bash", "-c", "mkdir -p /v/nn /v/dn1 /v/dn2 && chown -R hadoop /v/nn /v/dn1 /v/dn2"]
+    volumes:
+      - hdfs-nn:/v/nn
+      - hdfs-dn1:/v/dn1
+      - hdfs-dn2:/v/dn2
+    restart: "no"
+
+  namenode:
+    image: apache/hadoop:3.5.0
+    hostname: namenode
+    command: ["hdfs", "namenode"]
+    env_file: [./hadoop.env]
+    environment:
+      # Formate le NameNode seulement si ce dossier n'existe pas encore (premier démarrage).
+      ENSURE_NAMENODE_DIR: "/hdfs/nn/name"
+      HADOOP_HEAPSIZE_MAX: "512m"
+    ports:
+      - "9870:9870"   # interface web du NameNode
+    volumes:
+      - ./data:/opt/project/data:ro
+      - hdfs-nn:/hdfs/nn
+    depends_on:
+      hdfs-init:
+        condition: service_completed_successfully
+    mem_limit: 1g
+
+  datanode1:
+    image: apache/hadoop:3.5.0
+    hostname: datanode1
+    command: ["hdfs", "datanode"]
+    env_file: [./hadoop.env]
+    environment:
+      HADOOP_HEAPSIZE_MAX: "256m"
+    volumes:
+      - hdfs-dn1:/hdfs/data
+    depends_on:
+      hdfs-init:
+        condition: service_completed_successfully
+      namenode:
+        condition: service_started
+    mem_limit: 512m
+
+  datanode2:
+    image: apache/hadoop:3.5.0
+    hostname: datanode2
+    command: ["hdfs", "datanode"]
+    env_file: [./hadoop.env]
+    environment:
+      HADOOP_HEAPSIZE_MAX: "256m"
+    volumes:
+      - hdfs-dn2:/hdfs/data
+    depends_on:
+      hdfs-init:
+        condition: service_completed_successfully
+      namenode:
+        condition: service_started
+    mem_limit: 512m
+
+  resourcemanager:
+    image: apache/hadoop:3.5.0
+    hostname: resourcemanager
+    command: ["yarn", "resourcemanager"]
+    env_file: [./hadoop.env]
+    environment:
+      HADOOP_HEAPSIZE_MAX: "512m"
+    ports:
+      - "8088:8088"   # interface web de YARN
+    depends_on: [namenode]
+    mem_limit: 768m
+
+  nodemanager:
+    image: apache/hadoop:3.5.0
+    hostname: nodemanager
+    command: ["yarn", "nodemanager"]
+    env_file: [./hadoop.env]
+    environment:
+      HADOOP_HEAPSIZE_MAX: "512m"
+    ports:
+      - "8042:8042"   # interface web du NodeManager
+    depends_on: [resourcemanager]
+    mem_limit: 5632m
+
+  # Conteneur depuis lequel on lance spark-submit.
+  spark-client:
+    build: ./spark-client
+    image: bigdata-spark-client:3.5.3
+    hostname: spark-client
+    command: ["sleep", "infinity"]
+    env_file: [./hadoop.env]
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      PYSPARK_PYTHON: python3
+      # Ne PAS déclarer SPARK_CONF_DIR ici : l'image Hadoop lit toutes les variables d'environnement
+      # au démarrage (envtoconf.py) et plante sur ce nom (code de sortie 1). On la passe au moment
+      # du lancement, avec scripts/submit.sh.
+    volumes:
+      - ./src:/opt/project/src:ro
+      - ./conf:/opt/project/conf:ro
+      - ./tools:/opt/project/tools:ro
+      - ./data:/opt/project/data:ro
+    depends_on: [namenode, resourcemanager]
+    mem_limit: 1280m
+
+  # Interface qui relit les journaux d'événements dans HDFS et affiche les jobs terminés.
+  spark-history:
+    build: ./spark-client
+    image: bigdata-spark-client:3.5.3
+    hostname: spark-history
+    command: ["bash", "-c", "exec $$SPARK_HOME/bin/spark-class org.apache.spark.deploy.history.HistoryServer"]
+    env_file: [./hadoop.env]
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+      SPARK_DAEMON_MEMORY: 256m
+      SPARK_HISTORY_OPTS: "-Dspark.history.fs.logDirectory=hdfs:///spark-logs -Dspark.history.ui.port=18080"
+    ports:
+      - "18080:18080"
+    depends_on: [namenode]
+    restart: on-failure
+    mem_limit: 512m

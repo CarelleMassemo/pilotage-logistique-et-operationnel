@@ -1,0 +1,9 @@
+{
+  "app_name": "bigdata-student-project",
+  "input_dir": "/opt/project/data/echantillon",
+  "delivery": "J1",
+  "hdfs_landing_dir": "/data/landing",
+  "landing_dir_capteurs": "/data/landing/capteurs",
+  "output_dir": "/opt/project/output",
+  "shuffle_partitions": 8
+}
