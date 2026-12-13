@@ -1,0 +1,17 @@
+{
+  "app_name": "bigdata-student-project-local",
+  "master": "local[*]",
+  "timezone": "Europe/Paris",
+  "input_dir": "data/echantillon",
+  "delivery": "J1",
+  "hdfs_landing_dir": "data/echantillon",
+  "landing_dir_capteurs": "data/echantillon/J1/capteurs",
+  "output_dir": "output",
+  "bronze_dir": "output/bronze",
+  "silver_dir": "output/silver",
+  "gold_dir": "output/gold",
+  "rejects_dir": "output/rejects",
+  "audit_dir": "output/audit_runs",
+  "shuffle_partitions": 4,
+  "pseudonym_salt": "globaltech-local-dev-salt"
+}
