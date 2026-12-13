@@ -5,6 +5,7 @@
   "input_dir": "data/echantillon",
   "delivery": "J1",
   "hdfs_landing_dir": "data/echantillon",
+  "landing_layout": "by_delivery",
   "landing_dir_capteurs": "data/echantillon/J1/capteurs",
   "output_dir": "output",
   "bronze_dir": "output/bronze",

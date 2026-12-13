@@ -35,6 +35,7 @@ class AppConfig:
     input_dir: str
     delivery: str
     hdfs_landing_dir: str
+    landing_layout: str
     landing_dir_capteurs: str
     output_dir: str
     bronze_dir: str
@@ -56,11 +57,12 @@ class AppConfig:
         return base
 
     def landing_source_dir(self, source_name: str) -> str:
-        """Return landing directory for a dataset using HDFS landing when configured."""
+        """Return landing directory for a dataset according to HDFS or local layout."""
         base = self.hdfs_landing_dir.rstrip("/\\")
-        if "://" in base or base.startswith("/"):
-            return f"{base}/{source_name}/{self.delivery}"
-        return str((Path(base) / self.delivery / source_name).resolve())
+        sep = "/" if "://" in base or base.startswith("/") else os.sep
+        if self.landing_layout == "by_dataset":
+            return f"{base}{sep}{source_name}{sep}{self.delivery}"
+        return f"{base}{sep}{self.delivery}{sep}{source_name}"
 
 
 def _select_config_path(config_path: str | Path | None = None) -> Path:
@@ -113,6 +115,12 @@ def load_config(
             if val is not None:
                 raw[key] = val
 
+    raw_hdfs_landing = str(raw.get("hdfs_landing_dir", "/data/landing"))
+    default_layout = (
+        "by_dataset"
+        if raw_hdfs_landing.startswith("hdfs://") or raw_hdfs_landing.rstrip("/") == "/data/landing"
+        else "by_delivery"
+    )
     output_dir = _resolve_path(raw.get("output_dir", "output"), PROJECT_ROOT)
     return AppConfig(
         app_name=str(raw.get("app_name", "bigdata-student-project")),
@@ -120,7 +128,8 @@ def load_config(
         timezone=str(raw.get("timezone", "Europe/Paris")),
         input_dir=_resolve_path(str(raw["input_dir"]), PROJECT_ROOT),
         delivery=str(raw.get("delivery", "J1")),
-        hdfs_landing_dir=_resolve_path(str(raw.get("hdfs_landing_dir", "/data/landing")), PROJECT_ROOT),
+        hdfs_landing_dir=_resolve_path(raw_hdfs_landing, PROJECT_ROOT),
+        landing_layout=str(raw.get("landing_layout", default_layout)),
         landing_dir_capteurs=_resolve_path(
             str(raw.get("landing_dir_capteurs", "/data/landing/capteurs")), PROJECT_ROOT
         ),
