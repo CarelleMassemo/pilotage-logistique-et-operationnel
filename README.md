@@ -1,125 +1,170 @@
-# Plateforme Big Data – Pilotage logistique et industriel (GlobalTech Industries)
+# Plateforme Big Data — GlobalTech Industries
 
-Prototype de plateforme Hadoop (HDFS, YARN) et Spark dans Docker Compose.
-Énoncé de référence : version 5. Kit étudiant : version 3 (échantillon de J1, `tools/stream_replay.py`).
-Le dictionnaire des fichiers bruts et les règles métier fournis par l'enseignant sont dans `docs/README_kit.md`.
+Prototype de plateforme de pilotage logistique et industriel construit avec Hadoop (HDFS, YARN) et Apache Spark. Le projet suit les livraisons J1, J2 et J3 et une architecture de données en couches Bronze, Silver et Gold.
 
-## Services
+La consigne complète se trouve dans [`docs/Projet_BigData_Hadoop_Spark_Tableaux.docx`](docs/Projet_BigData_Hadoop_Spark_Tableaux.docx). Le dictionnaire des données et les règles métier sont dans [`docs/README_kit.md`](docs/README_kit.md). La mémoire d’avancement est tenue dans [`docs/ETAT_PROJET.md`](docs/ETAT_PROJET.md).
 
-| Service | Rôle | Interface |
+## État d’avancement
+
+- **Lot 1 — Plateforme : validé sur l’échantillon J1.** Démarrage rapporté en 36 s avec les images déjà présentes localement ; test YARN réussi avec 101 200 commandes.
+- **Lot 2 — Bronze : ingestion J1 exécutée.** Quatre jeux sont écrits en Parquet. Deux exécutions le même jour ont donné les mêmes totaux.
+- Les lots Silver, Gold, streaming complet, comparaison MapReduce/Spark, benchmarks et industrialisation restent à réaliser.
+
+Les résultats ci-dessus sont ceux des essais rapportés sur l’environnement de développement ; ils ne constituent pas encore une validation de toutes les livraisons J2 et J3.
+
+## Architecture
+
+| Service | Rôle | Interface locale |
 | --- | --- | --- |
-| `namenode` | Annuaire de HDFS (fichiers, blocs, emplacements) | http://localhost:9870 |
-| `datanode1`, `datanode2` | Stockage des blocs, réplication 2 | |
-| `resourcemanager` | Attribue CPU et mémoire aux applications | http://localhost:8088 |
-| `nodemanager` | Exécute les conteneurs YARN (4 Go et 4 cœurs annoncés) | http://localhost:8042 |
-| `spark-client` | Conteneur depuis lequel on lance `spark-submit` et `stream_replay.py` | |
-| `spark-history` | Affiche les applications Spark terminées | http://localhost:18080 |
-| `hdfs-init` | Prépare les volumes au démarrage, puis s'arrête | |
+| `namenode` | Métadonnées HDFS | http://localhost:9870 |
+| `datanode1`, `datanode2` | Stockage HDFS, réplication configurée à 2 | — |
+| `resourcemanager` | Ordonnancement YARN | http://localhost:8088 |
+| `nodemanager` | Exécution des conteneurs YARN ; 4 Go et 4 vCores annoncés | http://localhost:8042 |
+| `spark-client` | Exécution de `spark-submit` et du rejeu capteurs | — |
+| `spark-history` | Historique des applications Spark | http://localhost:18080 |
+| `hdfs-init` | Initialisation des volumes HDFS au démarrage | — |
 
-## Choix des images Docker (exigé par l'énoncé, lot 1)
+Le cluster déclare deux DataNodes et un service NodeManager. La consigne mentionnant des « NodeManagers » au pluriel, la nécessité d’en ajouter un deuxième reste à confirmer.
 
-| Besoin | Choix | Raison |
-| --- | --- | --- |
-| Hadoop (HDFS, YARN) | `apache/hadoop:3.5.0` | Image officielle du projet Apache, à la version Hadoop du cours. Vérifié dans nos conteneurs : Java 17.0.18, Python 3.12.3 |
-| Client Spark | Image construite sur `apache/hadoop:3.5.0` avec `pyspark==3.5.3` (`spark-client/Dockerfile`) | Spark 3.5 imposé par l'énoncé. Le driver partage Java et Python avec les workers YARN, car PySpark exige la même version mineure de Python des deux côtés. Un job a été validé sur YARN avec cette combinaison |
-| Écartée | `bitnami/spark` (skeleton d'origine) | Les images `bitnami/*` ne sont plus publiées sur `docker.io/bitnami` depuis septembre 2025 (README de l'enseignant) |
+### Versions et choix techniques
 
-Coût mesuré : premier téléchargement de l'image Hadoop environ 112 s ; ensuite les images sont en cache.
+- Hadoop : `apache/hadoop:3.5.0`.
+- Spark / PySpark : `3.5.3`, installé dans l’image du client Spark basée sur l’image Hadoop.
+- Python vérifié dans les conteneurs : `3.12.3` ; Java : `17.0.18`.
+- Le client Spark partage la base Hadoop des nœuds afin d’aligner Java et Python lors de l’exécution sur YARN.
+- Environnement de test rapporté : Docker 29.1.2 et Docker Compose 5.0.0 sous Ubuntu.
 
 ## Prérequis
 
-- Linux avec Docker et Docker Compose v2 ou plus (testé : Docker 29.1.2, Compose v5.0.0, Ubuntu).
+- Linux, Docker et Docker Compose v2 ou ultérieur.
 - Environ 10 Go de mémoire disponibles pour les conteneurs.
-- Accès Internet au premier lancement (images Docker et PySpark).
+- Accès Internet au premier lancement pour récupérer les images et dépendances.
 
-## Démarrage rapide
+## Démarrage et vérification
 
+Depuis la racine du dépôt `skeleton` :
 
-git checkout -b feat/kit-v3
-unzip -o /chemin/vers/skeleton_v3_plateforme.zip
-cd skeleton
-rm -f data/transactions.csv data/customers.csv data/products.csv data/events.jsonl
+```bash
 chmod +x scripts/*.sh tools/stream_replay.py
-docker compose down -v
-time scripts/start.sh
+scripts/start.sh
 scripts/smoke-test.sh
-docker compose exec spark-client python3 /opt/project/tools/stream_replay.py \
-  --src /opt/project/data/echantillon/J1/capteurs --hdfs-dest /data/landing/capteurs --speed 20 --limit 10
-docker compose exec namenode hdfs dfs -ls /data/landing/capteurs
-
-```bash
-scripts/start.sh        # démarre tout, crée l'arborescence HDFS et charge la livraison J1 (échantillon)
-scripts/smoke-test.sh   # vérifie qu'un job Spark sur YARN lit les 101 200 lignes de commandes
 ```
 
-## Commandes courantes
+`start.sh` construit/démarre les services, attend HDFS, crée l’arborescence et charge les jeux batch J1 dans `/data/landing`. Le smoke test vérifie l’exécution sur YARN et le nombre attendu de commandes de l’échantillon : 101 200.
+
+Pour repartir de zéro, y compris en supprimant les volumes HDFS :
 
 ```bash
-# Lancer un job Spark sur YARN
-scripts/submit.sh /opt/project/src/check_yarn.py
+docker compose down -v
+scripts/start.sh
+```
 
-# Charger une autre livraison (J2, J3) depuis un dossier monté dans data/
+> `docker compose down -v` supprime les données HDFS persistées dans les volumes du projet. À n’utiliser que si cette suppression est voulue.
+
+## Ingestion Bronze
+
+L’ingestion Bronze lit les jeux batch déposés en landing, conserve les champs CSV en texte avec schéma explicite, ajoute les métadonnées de traçabilité et écrit du Parquet dans HDFS.
+
+```bash
+scripts/ingest-bronze.sh J1
+```
+
+La date d’ingestion est la date du jour par défaut. Elle peut être fournie explicitement pour rendre les rejeux reproductibles :
+
+```bash
+scripts/ingest-bronze.sh J1 2026-12-13
+```
+
+Le traitement couvre `commandes`, `produits`, `clients` et `logs_web`. Les CSV mal formés sont conservés dans Bronze avec leur contenu brut dans `_corrupt_record` ; les 56 lignes mal formées observées dans les commandes J1 sont comptées. L’écriture dynamique remplace la partition de la même livraison et de la même date d’ingestion, sans ajouter de doublons lors d’un rejeu avec ces mêmes paramètres. Le traitement détaillé des rejets et la qualité métier relèvent du lot Silver.
+
+Résultats rapportés pour J1 :
+
+| Jeu | Lignes source | Lignes écrites | Mal formées | Total Bronze |
+| --- | ---: | ---: | ---: | ---: |
+| Commandes | 101 200 | 101 200 | 56 | 101 200 |
+| Produits | 592 | 592 | 0 | 592 |
+| Clients | 5 127 | 5 127 | 0 | 5 127 |
+| Logs web | 50 000 | 50 000 | 0 | 50 000 |
+
+Le script affiche `CONTROLE : OK` lorsque le nombre de lignes écrites correspond au nombre de lignes lues.
+
+## Chargement d’une livraison
+
+Les données d’une livraison sont attendues dans un dossier visible depuis les conteneurs, avec l’organisation suivante :
+
+```text
+data/<livraison>/commandes/
+data/<livraison>/produits/
+data/<livraison>/clients/
+data/<livraison>/logs_web/
+```
+
+Exemple de chargement d’une livraison J2 déjà placée dans `data/J2/` :
+
+```bash
 scripts/load-delivery.sh J2 /opt/project/data
-
-# Rejouer le flux capteurs vers HDFS (un fichier toutes les 5 s ; --speed 10 pour accélérer)
-docker compose exec spark-client python3 /opt/project/tools/stream_replay.py \
-  --src /opt/project/data/echantillon/J1/capteurs --hdfs-dest /data/landing/capteurs --speed 10
-
-# Commandes HDFS (toujours dans le conteneur namenode)
-docker compose exec namenode hdfs dfs -ls -R /data
-docker compose exec namenode hdfs dfsadmin -report
-
-# Arrêter en gardant les données HDFS
-docker compose down
-
-# Tout effacer, données HDFS comprises, puis repartir de zéro
-docker compose down -v && scripts/start.sh
+scripts/ingest-bronze.sh J2
 ```
 
-Les trois volumes HDFS (`hdfs-nn`, `hdfs-dn1`, `hdfs-dn2`) s'effacent toujours ensemble : si le NameNode est réinitialisé
-seul, les DataNodes refusent de s'y connecter.
+L’échantillon disponible dans le dépôt est sous `data/echantillon/J1/`. Les données réelles J2/J3 ne sont pas incluses dans cet échantillon ; il faut les fournir avant de lancer ces commandes.
+
+## Rejeu des fichiers capteurs
+
+Le script `tools/stream_replay.py` dépose les événements JSONL dans HDFS. Exemple limité à 10 fichiers, accéléré 20 fois :
+
+```bash
+docker compose exec spark-client python3 /opt/project/tools/stream_replay.py \
+  --src /opt/project/data/echantillon/J1/capteurs \
+  --hdfs-dest /data/landing/capteurs \
+  --speed 20 --limit 10
+
+docker compose exec namenode hdfs dfs -ls /data/landing/capteurs
+```
+
+Le dépôt des fichiers est conçu pour éviter que le consommateur lise un fichier partiellement écrit. Le pipeline Structured Streaming — fenêtres, watermark, déduplication, checkpoints, alertes et écriture idempotente — reste à développer.
 
 ## Arborescence HDFS
 
-| Dossier | Contenu |
+| Chemin | Usage |
 | --- | --- |
-| `/data/landing/<jeu>/<livraison>/` | Fichiers reçus tels quels, pour `commandes`, `produits`, `clients`, `logs_web`, et la livraison `J1`, `J2` ou `J3` |
-| `/data/landing/capteurs/` | Fichiers JSON Lines déposés par `stream_replay.py` (source du streaming, lot 5) |
-| `/data/bronze/` | Données brutes en Parquet, partitionnées par date d'ingestion (lot 2) |
-| `/data/silver/` | Données typées, nettoyées, historisées (lot 3) |
-| `/data/gold/` | Modèle en étoile et indicateurs (lot 4) |
-| `/data/rejects/` | Lignes écartées avec leur motif |
-| `/data/checkpoints/` | État du streaming |
-| `/spark-logs/` | Journaux d'événements Spark, lus par le History Server |
+| `/data/landing/<jeu>/<livraison>/` | Fichiers batch bruts reçus |
+| `/data/landing/capteurs/` | Fichiers JSONL déposés par le rejeu capteurs |
+| `/data/bronze/<jeu>/ingestion_date=AAAA-MM-JJ/livraison=Jx/` | Copie Parquet traçable des données brutes |
+| `/data/silver/` | Données typées, contrôlées et historisées — à réaliser |
+| `/data/gold/` | Modèle analytique et indicateurs — à réaliser |
+| `/data/rejects/` | Lignes rejetées avec leur motif — à réaliser |
+| `/data/checkpoints/` | État des traitements streaming — à réaliser |
+| `/spark-logs/` | Journaux d’événements Spark pour le History Server |
 
-## Mémoire
+Les droits et quotas HDFS sont configurés par `scripts/set-hdfs-policies.sh`, appelé par `scripts/start.sh`. Le quota d’espace est comptabilisé par HDFS en tenant compte de la réplication. Les trois volumes `hdfs-nn`, `hdfs-dn1` et `hdfs-dn2` doivent être conservés ou supprimés ensemble.
 
-namenode 1 Go, DataNodes 0,5 Go chacun, resourcemanager 0,75 Go, nodemanager 5,5 Go (dont 4 Go annoncés à YARN),
-spark-client 1,25 Go, spark-history 0,5 Go : 10 Go au total.
+## Commandes d’exploitation
 
-## Pièges connus
+```bash
+# État HDFS
+docker compose exec namenode hdfs dfsadmin -report
+docker compose exec namenode hdfs dfs -ls -R /data
 
-- **`hadoop.env`** : `docker compose` le lit dans le dossier où se trouve `docker-compose.yml`. Un fichier au mauvais endroit donne
-  `Total Nodes:0` et des jobs qui s'exécutent en local (`job_local...`).
-- **Pas de `$VARIABLE` dans `hadoop.env`** : Compose la remplace par celle de la machine hôte. Écrire le chemin en dur.
-- **Pas de `SPARK_CONF_DIR` dans l'environnement d'un conteneur** : le script de démarrage de l'image Hadoop plante dessus.
-  `scripts/submit.sh` la fournit au lancement.
-- **`/spark-logs` doit exister** avant le premier job Spark : `scripts/init-hdfs.sh` le crée.
-- **Reconnaître un vrai job YARN** : identifiant `application_...` et présence sur http://localhost:8088.
-- **Chaque part CSV de commandes a son en-tête** : Spark le saute fichier par fichier avec `header=true` (vérifié : 101 200 lignes), mais
-  un `cat` des parts mélangerait les en-têtes aux données.
+# Lancer directement un job Spark sur YARN
+scripts/submit.sh /opt/project/src/check_yarn.py
+
+# Arrêter les conteneurs en conservant les volumes HDFS
+docker compose down
+```
+
+Pour les diagnostics de quota, consulter les quotas et l’espace consommé avec `hdfs dfs -count -q -h <chemin>`. Les tests réalisés dans `/tmp` ne remplacent pas les chemins applicatifs configurés sous `/data`.
 
 ## Structure du dépôt
 
-```
-docker-compose.yml     services et volumes
-hadoop.env             configuration Hadoop (variables transformées en XML)
-conf/                  app.json et spark-defaults.conf
-data/echantillon/J1/   échantillon fourni par l'enseignant (commandes, produits, clients, logs_web, capteurs)
-docs/README_kit.md     dictionnaire des fichiers bruts et règles métier de l'enseignant
-spark-client/          Dockerfile du client Spark
-src/                   jobs Spark
-tools/                 stream_replay.py (fourni par l'enseignant)
-scripts/               start.sh, init-hdfs.sh, load-delivery.sh, submit.sh, smoke-test.sh
-tests/                 tests (lot 8)
+```text
+docker-compose.yml       Services Hadoop, YARN et Spark
+hadoop.env               Configuration Hadoop injectée dans les conteneurs
+conf/                    Configuration applicative et Spark
+data/echantillon/J1/     Échantillon de données fourni
+spark-client/            Image Docker du client Spark
+src/                     Jobs PySpark, dont l’ingestion Bronze
+scripts/                 Démarrage, chargement, politiques HDFS et soumission
+tools/                   Outil de rejeu des fichiers capteurs
+tests/                   Tests pytest (à compléter)
+docs/                    Consigne, dictionnaire et mémoire du projet
 ```
