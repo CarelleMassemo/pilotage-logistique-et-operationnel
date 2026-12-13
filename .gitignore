@@ -24,11 +24,11 @@ Thumbs.db
 !.env.example
 
 # Local logs and generated Spark state
-/*.log
-logs/
-spark-warehouse/
-metastore_db/
-checkpoints/
+#/*.log
+#logs/
+#spark-warehouse/
+#metastore_db/
+#checkpoints/
 
 # Build outputs
 build/
