@@ -1,9 +1,18 @@
 {
   "app_name": "bigdata-student-project",
+  "master": null,
+  "timezone": "Europe/Paris",
   "input_dir": "/opt/project/data/echantillon",
   "delivery": "J1",
   "hdfs_landing_dir": "/data/landing",
+  "landing_layout": "by_dataset",
   "landing_dir_capteurs": "/data/landing/capteurs",
   "output_dir": "/opt/project/output",
-  "shuffle_partitions": 8
+  "bronze_dir": "hdfs:///data/bronze",
+  "silver_dir": "hdfs:///data/silver",
+  "gold_dir": "hdfs:///data/gold",
+  "rejects_dir": "hdfs:///data/rejects",
+  "audit_dir": "hdfs:///data/gold/audit_runs",
+  "shuffle_partitions": 8,
+  "pseudonym_salt": "globaltech-salt-2026"
 }
